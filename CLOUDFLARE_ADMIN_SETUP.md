@@ -1,32 +1,75 @@
-# Cloudflare Pages Admin Setup
+# Cloudflare Worker Admin Setup
 
-The admin uses Cloudflare Pages Functions and GitHub OAuth. It is not fully operational until the secrets below are configured.
+This project uses an existing Cloudflare Worker, not Cloudflare Pages.
 
-## GitHub OAuth
+- Worker: `rightmedindiawebsite`
+- Entry: `src/worker.js`
+- Assets: repository root
+- Production domain: `https://rightmedsindia.com`
 
-Create a GitHub OAuth App for the production domain:
+Do not switch this project to Pages or create a replacement Worker.
 
-- Homepage URL: `https://rightmedsindia.com`
-- Authorization callback URL: `https://rightmedsindia.com/auth/callback`
-- Record the Client ID and Client Secret.
-- Add authorized GitHub logins to `GITHUB_ADMIN_USERS`.
+## Runtime variables
 
-## Cloudflare Pages environment variables
+Set in Cloudflare: Workers & Pages → `rightmedindiawebsite` → Settings → Variables and secrets → Production.
 
-Configure these in Cloudflare Pages for both Preview and Production:
+Variables:
 
-- `GITHUB_CLIENT_ID`
-- `GITHUB_CLIENT_SECRET`
-- `SESSION_SECRET`: a long random value used to sign admin sessions
-- `GITHUB_TOKEN`: fine-grained or classic PAT able to read and write `data/vlogs.json` in the repository
-- `GITHUB_REPOSITORY`: `cognistacktech-collab/RightMedIndiaWebsite`
-- `GITHUB_BRANCH`: the deployed GitHub branch, commonly `main`
-- `GITHUB_ADMIN_USERS`: comma-separated GitHub logins
+- `ADMIN_USERNAME`
+- `GITHUB_BRANCH=main`
+- `GITHUB_REPOSITORY=cognistacktech-collab/RightMedIndiaWebsite`
 
-The GitHub token needs Contents read/write permission for this repository. Store it only in Cloudflare encrypted environment variables/secrets; never in frontend code or repository files.
+Encrypted secrets:
+
+- `ADMIN_PASSWORD`
+- `GITHUB_TOKEN`
+- `SESSION_SECRET`
+
+Never commit or publish secret values.
+
+## Administrator login
+
+The admin panel uses a single environment-configured administrator account. Do not hardcode the username or password in source or frontend code.
+
+Configure these as Worker variables/secrets:
+
+- `ADMIN_USERNAME`: the username shared with the authorized client
+- `ADMIN_PASSWORD`: a strong unique password (Secret)
+- `SESSION_SECRET`: a long random session-signing secret (Secret)
+
+Example password generation:
+
+```bash
+openssl rand -base64 32
+```
+
+Share the username/password securely with the intended client; never commit or publish them.
+
+The password is stored in Cloudflare encrypted environment/secrets, not in repository files or browser JavaScript.
+
+## GitHub publishing token
+
+Use a fine-grained PAT or supported server-side token that can read and write repository Contents for `cognistacktech-collab/RightMedIndiaWebsite`. Store it only as `GITHUB_TOKEN`.
+
+Minimum repository permission: **Contents: Read and write**.
 
 ## Deploy
 
-Deploy the repository as a Cloudflare Pages project. Pages Functions under `functions/` are used for `/auth/*` and `/api/*`. The `/admin/` static page is public but all publishing operations are protected server-side.
+```bash
+npm ci
+npx wrangler deploy --dry-run
+npx wrangler deploy
+```
 
-After setup, open `https://rightmedsindia.com/admin/` and sign in with an account listed in `GITHUB_ADMIN_USERS`.
+## Verify
+
+```bash
+curl -i https://rightmedsindia.com/auth/login
+curl -i https://rightmedsindia.com/api/vlogs
+```
+
+- `/auth/login` should accept the administrator username/password and create a secure session.
+- Unauthenticated `/api/vlogs` should return 401.
+- `/admin/` should load and authenticate authorized GitHub accounts.
+
+See [DEVELOPER_HANDOVER.md](DEVELOPER_HANDOVER.md) for full architecture and troubleshooting.

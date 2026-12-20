@@ -40,6 +40,30 @@ async function load() {
   render();
 }
 
+const loginForm = document.getElementById("loginForm");
+if (loginForm) {
+  loginForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const loginError = document.getElementById("loginError");
+    loginError.textContent = "";
+    const response = await fetch("/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        username: document.getElementById("loginUsername").value,
+        password: document.getElementById("loginPassword").value
+      })
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(function () { return {}; });
+      loginError.textContent = data.error || "Unable to sign in.";
+      return;
+    }
+    document.getElementById("loginPassword").value = "";
+    await load();
+  });
+}
+
 function render() {
   document.getElementById("publishedCount").textContent = vlogs.filter(function (v) { return v.status === "published"; }).length;
   document.getElementById("draftCount").textContent = vlogs.filter(function (v) { return v.status === "draft"; }).length;

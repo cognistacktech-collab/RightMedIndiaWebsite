@@ -71,42 +71,34 @@ function fromBase64(value) {
   return new TextDecoder().decode(Uint8Array.from(binary, function (character) { return character.charCodeAt(0); }));
 }
 
-async function handleLogin(request, env) {
-  if (!env.GITHUB_CLIENT_ID || !env.SESSION_SECRET) return new Response("GitHub OAuth is not configured.", { status: 503 });
-  const state = [...crypto.getRandomValues(new Uint8Array(24))].map(function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
-  const authorize = new URL("https://github.com/login/oauth/authorize");
-  authorize.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
-  authorize.searchParams.set("redirect_uri", new URL("/auth/callback", request.url).toString());
-  authorize.searchParams.set("scope", "read:user");
-  authorize.searchParams.set("state", state);
-  return new Response(null, { status: 302, headers: { location: authorize.toString(), "set-cookie": cookieFor("oauth_state", state, "Max-Age=600") } });
+function secureEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const length = Math.max(a.length, b.length);
+  let difference = a.length ^ b.length;
+  for (let index = 0; index < length; index++) {
+    difference |= (a.charCodeAt(index) || 0) ^ (b.charCodeAt(index) || 0);
+  }
+  return difference === 0;
 }
 
-async function handleCallback(request, env) {
-  const url = new URL(request.url);
-  const state = url.searchParams.get("state");
-  const expectedState = cookieValue(request.headers.get("cookie"), "oauth_state");
-  if (!state || !expectedState || state !== expectedState) return new Response("Invalid OAuth state.", { status: 400 });
-  if (url.searchParams.has("error")) return new Response("GitHub authorization was not granted.", { status: 403 });
-  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.SESSION_SECRET) return new Response("GitHub OAuth is not configured.", { status: 503 });
+async function handleLogin(request, env) {
+  if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
+    return json({ error: "Administrator login is not configured." }, 503);
+  }
+  let credentials;
+  try {
+    credentials = await request.json();
+  } catch (_) {
+    return json({ error: "Invalid login request." }, 400);
+  }
+  const usernameMatches = secureEqual(String(credentials.username || ""), env.ADMIN_USERNAME);
+  const passwordMatches = secureEqual(String(credentials.password || ""), env.ADMIN_PASSWORD);
+  if (!usernameMatches || !passwordMatches) return json({ error: "Invalid username or password." }, 401);
 
-  const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code: url.searchParams.get("code"), redirect_uri: new URL("/auth/callback", request.url).toString() })
-  });
-  const tokenData = await tokenResponse.json();
-  if (!tokenData.access_token) return new Response("GitHub authentication failed.", { status: 401 });
-
-  const userResponse = await fetch("https://api.github.com/user", { headers: { authorization: "Bearer " + tokenData.access_token, "user-agent": "RightMed-India-CMS", accept: "application/vnd.github+json" } });
-  const user = await userResponse.json();
-  const allowed = (env.GITHUB_ADMIN_USERS || "").split(",").map(function (login) { return login.trim().toLowerCase(); }).filter(Boolean);
-  if (!user.login || !allowed.includes(user.login.toLowerCase())) return new Response("This GitHub account is not authorized.", { status: 403 });
-
-  const session = await createSession(env.SESSION_SECRET, user.login);
-  const response = new Response(null, { status: 302, headers: { location: new URL("/admin/", request.url).toString() } });
+  const session = await createSession(env.SESSION_SECRET, env.ADMIN_USERNAME);
+  const response = json({ ok: true });
   response.headers.append("set-cookie", cookieFor("rightmed_session", session, "Max-Age=" + (8 * 60 * 60)));
-  response.headers.append("set-cookie", cookieFor("oauth_state", "", "Max-Age=0"));
   return response;
 }
 
@@ -154,7 +146,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/auth/login") return handleLogin(request, env);
-    if (url.pathname === "/auth/callback") return handleCallback(request, env);
     if (url.pathname === "/auth/logout") return handleLogout(request);
     if (url.pathname === "/api/vlogs") return handleVlogs(request, env);
     return env.ASSETS.fetch(request);

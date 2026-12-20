@@ -15,8 +15,13 @@
     </header>
     <section id="loginPanel" class="panel">
       <h2>Administrator sign in</h2>
-      <p>Sign in with an authorized GitHub account.</p>
-      <a class="button" href="/auth/login">Sign in with GitHub</a>
+      <p>Sign in with the administrator username and password.</p>
+      <form id="loginForm">
+        <label>Username<input id="loginUsername" autocomplete="username" required></label>
+        <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+        <p id="loginError" class="error" role="alert"></p>
+        <button class="button" type="submit">Sign in</button>
+      </form>
     </section>
     <section id="dashboard" hidden>
       <div class="stats">
