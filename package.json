@@ -3,8 +3,8 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build-assets.js",
-    "deploy": "npm run build && wrangler deploy",
-    "deploy:verify": "npm run build && wrangler deploy --dry-run"
+    "deploy": "wrangler deploy",
+    "deploy:verify": "wrangler deploy --dry-run"
   },
   "devDependencies": {
     "wrangler": "^4.172.1"

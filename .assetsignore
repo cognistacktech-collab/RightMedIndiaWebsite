@@ -1,0 +1,13 @@
+.git/
+.github/
+.vs/
+.wrangler/
+node_modules/
+docs/
+functions/
+scripts/
+src/
+package.json
+package-lock.json
+wrangler.jsonc
+CLOUDFLARE_ADMIN_SETUP.md
