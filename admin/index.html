@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Vlog Administration | RightMed India</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <main class="admin-shell">
+    <header class="admin-header">
+      <div><h1>Vlog Administration</h1><p>RightMed India</p></div>
+      <a class="button secondary" href="/auth/logout">Log out</a>
+    </header>
+    <section id="loginPanel" class="panel">
+      <h2>Administrator sign in</h2>
+      <p>Sign in with an authorized GitHub account.</p>
+      <a class="button" href="/auth/login">Sign in with GitHub</a>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="stats">
+        <article><strong id="publishedCount">0</strong><span>Published vlogs</span></article>
+        <article><strong id="draftCount">0</strong><span>Draft vlogs</span></article>
+      </div>
+      <div class="toolbar"><h2>Manage Vlogs</h2><button id="newVlog" class="button" type="button">Add New Vlog</button></div>
+      <div id="manageList" class="manage-list"></div>
+    </section>
+  </main>
+  <dialog id="vlogEditor">
+    <form id="vlogForm">
+      <h2 id="editorTitle">Add Vlog</h2>
+      <input type="hidden" id="vlogId">
+      <label>Vlog Title<input id="title" required maxlength="120"></label>
+      <label>YouTube / Shorts URL<input id="url" type="url" required></label>
+      <label>Short Description<textarea id="description" required maxlength="300"></textarea></label>
+      <label>Category<input id="category" required></label>
+      <label>Thumbnail URL (optional)<input id="thumbnailUrl" type="url"></label>
+      <label>Publish Date<input id="publishDate" type="date" required></label>
+      <label>Status<select id="status"><option value="draft">Draft</option><option value="published">Published</option></select></label>
+      <p id="formError" class="error" role="alert"></p>
+      <div class="form-actions"><button class="button secondary" id="cancelEditor" type="button">Cancel</button><button class="button" type="submit">Save Vlog</button></div>
+    </form>
+  </dialog>
+  <script src="admin.js"></script>
+</body>
+</html>

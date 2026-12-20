@@ -199,3 +199,86 @@ if (appointmentForm) {
         }
     });
 }
+
+const vlogGrid = document.getElementById("vlogGrid");
+
+function parseYouTubeId(value) {
+    try {
+        const url = new URL(value);
+        const host = url.hostname.replace(/^www\./, "");
+        if (host === "youtu.be") return url.pathname.slice(1).split("/")[0] || null;
+        if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+            if (url.pathname === "/watch") return url.searchParams.get("v");
+            const parts = url.pathname.split("/").filter(Boolean);
+            if (["shorts", "embed", "live"].includes(parts[0])) return parts[1] || null;
+        }
+    } catch (_) {}
+    return null;
+}
+
+function escapeHtml(value) {
+    return String(value || "").replace(/[&<>"']/g, function (character) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+    });
+}
+
+async function loadVlogs() {
+    if (!vlogGrid) return;
+    try {
+        const response = await fetch("data/vlogs.json", { cache: "no-store" });
+        if (!response.ok) throw new Error("Unable to load vlogs");
+        const allVlogs = await response.json();
+        const vlogs = allVlogs
+            .filter(function (vlog) { return vlog.status === "published"; })
+            .sort(function (a, b) { return String(b.publishDate).localeCompare(String(a.publishDate)); });
+
+        if (!vlogs.length) {
+            vlogGrid.innerHTML = '<p class="vlog-empty">New vlogs will appear here soon.</p>';
+            return;
+        }
+
+        vlogGrid.innerHTML = vlogs.map(function (vlog) {
+            const videoId = parseYouTubeId(vlog.url);
+            if (!videoId) return "";
+            const thumbnail = vlog.thumbnailUrl || "https://img.youtube.com/vi/" + encodeURIComponent(videoId) + "/hqdefault.jpg";
+            return [
+                '<article class="vlog-card">',
+                '<img class="vlog-thumbnail" src="' + escapeHtml(thumbnail) + '" alt="" loading="lazy">',
+                '<div class="vlog-body">',
+                '<div class="vlog-meta"><span class="vlog-category">' + escapeHtml(vlog.category) + '</span>',
+                '<time datetime="' + escapeHtml(vlog.publishDate) + '">' + escapeHtml(vlog.publishDate) + '</time></div>',
+                '<h3>' + escapeHtml(vlog.title) + '</h3>',
+                '<p>' + escapeHtml(vlog.description) + '</p>',
+                '<a class="btn btn-orange vlog-watch" href="https://www.youtube.com/watch?v=' + encodeURIComponent(videoId) + '" target="_blank" rel="noopener noreferrer" data-video-id="' + encodeURIComponent(videoId) + '">Watch Video</a>',
+                '</div></article>'
+            ].join("");
+        }).join("");
+
+        vlogGrid.querySelectorAll(".vlog-watch").forEach(function (link) {
+            link.addEventListener("click", function (event) {
+                if (window.innerWidth < 640) return;
+                event.preventDefault();
+                openVlogPlayer(decodeURIComponent(link.dataset.videoId));
+            });
+        });
+    } catch (_) {
+        vlogGrid.innerHTML = '<p class="vlog-empty">Vlogs are temporarily unavailable. Please check back soon.</p>';
+    }
+}
+
+function openVlogPlayer(videoId) {
+    let dialog = document.getElementById("vlogDialog");
+    if (!dialog) {
+        dialog = document.createElement("dialog");
+        dialog.id = "vlogDialog";
+        dialog.className = "vlog-dialog";
+        dialog.innerHTML = '<div class="vlog-dialog-inner"><button class="vlog-dialog-close" type="button" aria-label="Close video">×</button><iframe title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>';
+        document.body.appendChild(dialog);
+        dialog.querySelector(".vlog-dialog-close").addEventListener("click", function () { dialog.close(); });
+        dialog.addEventListener("close", function () { dialog.querySelector("iframe").src = ""; });
+    }
+    dialog.querySelector("iframe").src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(videoId);
+    dialog.showModal();
+}
+
+loadVlogs();
